@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Ethan Clicker Ultimate</title>
+<style>
+body {
+  background: white;
+  font-family: Arial;
+  text-align: center;
+  color: black;
+}
+
+#ethan {
+  width: 220px;
+  cursor: pointer;
+  transition: 0.05s;
+}
+
+#ethan:active {
+  transform: scale(0.95);
+}
+
+button {
+  margin: 5px;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.box {
+  margin-top: 15px;
+}
+
+.small {
+  font-size: 12px;
+  color: gray;
+}
+</style>
+</head>
+
+<body>
+
+<h1>Ethan Clicker Ultimate</h1>
+
+<p>Clicks: <span id="score">0</span></p>
+<p>Per Click: <span id="cpc">1</span> | Auto CPS: <span id="cps">0</span></p>
+<p>Prestige: <span id="prestige">0</span> (x<span id="pmult">1</span>)</p>
+
+<img id="ethan" src="ethan.png" onclick="clickEthan()">
+
+<div class="box">
+
+<h2>Upgrades</h2>
+<div id="shop"></div>
+
+<h2>Auto Clickers</h2>
+<div id="auto"></div>
+
+<h2>Prestige</h2>
+<button onclick="prestige()">Reset for Power Boost</button>
+
+<h2>Achievements</h2>
+<ul id="ach"></ul>
+
+<h2>Boss Event</h2>
+<p id="bossText">No boss active</p>
+<button onclick="hitBoss()">Hit Boss</button>
+
+</div>
+
+<script>
+let score = 0;
+let cpc = 1;
+let cps = 0;
+let prestigeLevel = 0;
+let prestigeMult = 1;
+
+let bossHP = 0;
+let bossActive = false;
+
+function load(){
+  let data = localStorage.getItem("ethanSave");
+  if(data){
+    let s = JSON.parse(data);
+    score = s.score;
+    cpc = s.cpc;
+    cps = s.cps;
+    prestigeLevel = s.prestigeLevel;
+    prestigeMult = s.prestigeMult;
+  }
+}
+load();
+
+let upgrades = [
+ {n:"Stronger Click", cost:10, add:1, lvl:0},
+ {n:"Finger Gym", cost:50, add:2, lvl:0},
+ {n:"Ethan Power", cost:200, add:5, lvl:0},
+ {n:"Quantum Tap", cost:1000, add:20, lvl:0},
+ {n:"Reality Click", cost:10000, add:100, lvl:0},
+ {n:"Dimensional Punch", cost:100000, add:500, lvl:0},
+ {n:"God Finger", cost:1000000, add:5000, lvl:0}
+];
+
+let autos = [
+ {n:"Helper Hand", cost:50, add:1, lvl:0},
+ {n:"Auto Finger", cost:500, add:5, lvl:0},
+ {n:"Robot Ethan", cost:5000, add:50, lvl:0},
+ {n:"Click Factory", cost:50000, add:500, lvl:0},
+ {n:"Universe Clicker", cost:500000, add:5000, lvl:0}
+];
+
+let achievements = Array.from({length:50}, (_,i)=>({
+  name:`Reach ${Math.pow(10,i+1).toLocaleString()} clicks`,
+  req:Math.pow(10,i+1),
+  done:false
+}));
+
+function clickEthan(){
+  score += cpc * prestigeMult;
+  update();
+}
+
+function buyUp(i){
+  let u = upgrades[i];
+  if(score >= u.cost){
+    score -= u.cost;
+    cpc += u.add;
+    u.lvl++;
+    u.cost = Math.floor(u.cost * 1.8);
+    update();
+  }
+}
+
+function buyAuto(i){
+  let a = autos[i];
+  if(score >= a.cost){
+    score -= a.cost;
+    cps += a.add;
+    a.lvl++;
+    a.cost = Math.floor(a.cost * 2);
+    update();
+  }
+}
+
+function prestige(){
+  if(score < 1000000) return;
+  prestigeLevel++;
+  prestigeMult = 1 + prestigeLevel * 0.5;
+
+  score = 0;
+  cpc = 1;
+  cps = 0;
+
+  upgrades.forEach(u=>{u.cost = Math.floor(u.cost/2); u.lvl=0;});
+  autos.forEach(a=>{a.cost = Math.floor(a.cost/2); a.lvl=0;});
+
+  update();
+}
+
+function spawnBoss(){
+  if(Math.random() < 0.02 && !bossActive){
+    bossActive = true;
+    bossHP = 1000 + prestigeLevel * 500;
+    document.getElementById("bossText").innerText = "BOSS ACTIVE! HP: " + bossHP;
+  }
+}
+
+function hitBoss(){
+  if(!bossActive) return;
+  bossHP -= cpc * prestigeMult;
+  if(bossHP <= 0){
+    bossActive = false;
+    score += 100000 * prestigeMult;
+    document.getElementById("bossText").innerText = "Boss defeated!";
+  } else {
+    document.getElementById("bossText").innerText = "BOSS HP: " + bossHP;
+  }
+}
+
+function update(){
+  document.getElementById("score").innerText = Math.floor(score);
+  document.getElementById("cpc").innerText = cpc;
+  document.getElementById("cps").innerText = cps;
+  document.getElementById("prestige").innerText = prestigeLevel;
+  document.getElementById("pmult").innerText = prestigeMult;
+
+  render();
+  save();
+  checkAchievements();
+}
+
+function render(){
+  let shop = document.getElementById("shop");
+  shop.innerHTML = "";
+  upgrades.forEach((u,i)=>{
+    shop.innerHTML += `<button onclick="buyUp(${i})">${u.n} (Lvl ${u.lvl})<br>Cost ${u.cost} | +${u.add} CPC</button>`;
+  });
+
+  let auto = document.getElementById("auto");
+  auto.innerHTML = "";
+  autos.forEach((a,i)=>{
+    auto.innerHTML += `<button onclick="buyAuto(${i})">${a.n} (Lvl ${a.lvl})<br>Cost ${a.cost} | +${a.add} CPS</button>`;
+  });
+
+  let ach = document.getElementById("ach");
+  ach.innerHTML = "";
+  achievements.forEach(a=>{
+    if(score >= a.req) a.done = true;
+    ach.innerHTML += `<li style="color:${a.done?'green':'gray'}">${a.done?'✔':'✖'} ${a.name}</li>`;
+  });
+}
+
+function checkAchievements(){}
+
+function save(){
+  localStorage.setItem("ethanSave", JSON.stringify({
+    score, cpc, cps, prestigeLevel, prestigeMult
+  }));
+}
+
+// passive income
+setInterval(()=>{
+  score += cps * prestigeMult;
+  spawnBoss();
+  update();
+}, 1000);
+
+// offline progress
+window.onload = ()=>{
+  update();
+}
+
+</script>
+
+</body>
+</html>
